@@ -24,7 +24,9 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 		private readonly Logger _logger = LogManager.GetCurrentClassLogger();
 		private readonly HtmlUtil _htmlUtil;
 
-		private Dictionary<string, List<string>> supportedLanguages;
+		private string _apiKey;
+		private HashSet<string> _supportedLanguageCodes;
+		private Exception _supportedLanguagesError;
 
 		public V2Connector(string apiKey, HtmlUtil htmlUtil)
 		{
@@ -32,7 +34,21 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 			_htmlUtil = htmlUtil;
 		}
 
-		public string ApiKey { get; set; }
+		public string ApiKey
+		{
+			get => _apiKey;
+			set
+			{
+				if (_apiKey == value)
+				{
+					return;
+				}
+
+				_apiKey = value;
+				_supportedLanguageCodes = null;
+				_supportedLanguagesError = null;
+			}
+		}
 
 		public async Task<List<V2LanguageModel>> GetLanguages()
 		{
@@ -61,8 +77,11 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 			}
 			else
 			{
-				// Handle the case where the request was not successful
-				throw new Exception("Failed to retrieve the list of languages.");
+				var errorBody = await response.Content.ReadAsStringAsync();
+				var googleError = ExtractGoogleErrorMessage(errorBody);
+				throw new Exception(string.IsNullOrEmpty(googleError)
+					? $"Failed to retrieve the list of languages ({(int)response.StatusCode} {response.ReasonPhrase})."
+					: $"Failed to retrieve the list of languages: {googleError}");
 			}
 		}
 
@@ -90,7 +109,6 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 
 		public bool IsSupportedLanguagePair(CultureCode sourceCulture, CultureCode targetCulture)
 		{
-			supportedLanguages ??= new Dictionary<string, List<string>>();
 			var sourceLanguage = sourceCulture.GetLanguageCode(ApiVersion.V2);
 			var targetLanguage = targetCulture.GetLanguageCode(ApiVersion.V2);
 
@@ -99,53 +117,95 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 				return false;
 			}
 
-			if (!supportedLanguages.ContainsKey(targetLanguage))
-			{
-				UpdateSupportedLanguages(targetLanguage);
-			}
-
-			return supportedLanguages[targetLanguage].Any(source => source == sourceLanguage);
+			return IsSupportedLanguagePair(GetSupportedLanguageCodes(), sourceLanguage, targetLanguage);
 		}
 
-		private void UpdateSupportedLanguages(string target)
+		// V2 Basic has no per-pair restrictions: a pair is supported when Google lists both codes.
+		internal static bool IsSupportedLanguagePair(ISet<string> supportedLanguageCodes, string sourceLanguage, string targetLanguage)
 		{
-			if (GetSourceLanguages(target) is not List<string> sourceLanguages)
-			{
-				var message = PluginResources.LangPairAuthErrorMsg1 + Environment.NewLine + PluginResources.LangPairAuthErrorMsg2;
-				throw new Exception(message);
-			}
-
-			if (!supportedLanguages.ContainsKey(target))
-			{
-				supportedLanguages.Add(target, sourceLanguages);
-			}
+			return supportedLanguageCodes is not null
+				&& !string.IsNullOrEmpty(sourceLanguage)
+				&& !string.IsNullOrEmpty(targetLanguage)
+				&& supportedLanguageCodes.Contains(sourceLanguage)
+				&& supportedLanguageCodes.Contains(targetLanguage);
 		}
 
-		private List<string> GetSourceLanguages(string targetLanguage)
+		internal static HashSet<string> ParseLanguageCodes(string languagesResponse)
 		{
+			var languages = JObject.Parse(languagesResponse)["data"]?["languages"] ?? new JArray();
+			return new HashSet<string>(
+				languages.Select(language => language["language"]?.ToString()).Where(code => !string.IsNullOrEmpty(code)),
+				StringComparer.OrdinalIgnoreCase);
+		}
+
+		// Returns Google's error.message plus any fieldViolations, or null if the body is not a Google error.
+		internal static string ExtractGoogleErrorMessage(string errorBody)
+		{
+			if (string.IsNullOrWhiteSpace(errorBody))
+			{
+				return null;
+			}
+
 			try
 			{
-				return TryGetSourceLanguages(targetLanguage);
+				var error = JObject.Parse(errorBody)["error"];
+				var message = error?["message"]?.ToString();
+				if (string.IsNullOrEmpty(message))
+				{
+					return null;
+				}
+
+				var violations = (error["details"] as JArray ?? new JArray())
+					.SelectMany(detail => detail["fieldViolations"] as JArray ?? new JArray())
+					.Select(violation => $"{violation["field"]}: {violation["description"]}")
+					.ToList();
+
+				return violations.Any()
+					? $"{message} ({string.Join("; ", violations)})"
+					: message;
+			}
+			catch (JsonException)
+			{
+				return null;
+			}
+		}
+
+		private HashSet<string> GetSupportedLanguageCodes()
+		{
+			if (_supportedLanguageCodes is not null)
+			{
+				return _supportedLanguageCodes;
+			}
+
+			// Report a failed lookup once per key, not once per language pair.
+			if (_supportedLanguagesError is not null)
+			{
+				throw _supportedLanguagesError;
+			}
+
+			try
+			{
+				if (string.IsNullOrEmpty(ApiKey))
+				{
+					throw new Exception(PluginResources.ApiConnectionGoogleNoKeyErrorMessage);
+				}
+
+				// No "target" parameter: on /languages it only sets the display language of the names,
+				// and Google rejects regional codes such as fr-CA there.
+				var response = SendGetRequest($"{Constants.LanguagesUri}?key={ApiKey}");
+				_supportedLanguageCodes = ParseLanguageCodes(response);
+				return _supportedLanguageCodes;
 			}
 			catch (Exception e)
 			{
 				_logger.Error($"{MethodBase.GetCurrentMethod().Name} {e.Message}\n {e.StackTrace}");
-				ErrorHandler.HandleError(e);
+				var message = PluginResources.LangPairAuthErrorMsg1 + Environment.NewLine
+					+ PluginResources.LangPairAuthErrorMsg2 + Environment.NewLine + Environment.NewLine
+					+ e.Message;
+				_supportedLanguagesError = new Exception(message, e);
+				ErrorHandler.HandleError(message, Constants.GoogleNaming_ShortName);
+				throw _supportedLanguagesError;
 			}
-
-			return new List<string>();
-		}
-
-		private List<string> TryGetSourceLanguages(string targetLanguage)
-		{
-			var result = DownloadRequest(Constants.LanguagesUri, targetLanguage);
-			return GetLanguageCodes(result);
-		}
-
-		private List<string> GetLanguageCodes(string input)
-		{
-			var jsonObject = JObject.Parse(input)["data"]["languages"].ToList();
-			return jsonObject.Select(language => language["language"].ToString()).ToList();
 		}
 
 		private string DoTranslate(LanguagePair languagePair, string text, string format)
@@ -190,8 +250,35 @@ namespace GoogleCloudTranslationProvider.GoogleAPI
 				targetLanguage,
 				format is not null ? $"&format={format}" : string.Empty);
 
-			var webClient = new WebClient() { Encoding = Encoding.UTF8 };
-			return webClient.DownloadString(url);
+			return SendGetRequest(url);
+		}
+
+		// WebClient hides Google's error body behind "(400) Bad Request"; surface it instead.
+		// The URL is never included in the exception because it carries the API key.
+		private static string SendGetRequest(string url)
+		{
+			using var webClient = new WebClient { Encoding = Encoding.UTF8 };
+			try
+			{
+				return webClient.DownloadString(url);
+			}
+			catch (WebException e) when (e.Response is HttpWebResponse response)
+			{
+				string errorBody;
+				using (response)
+				using (var reader = new System.IO.StreamReader(response.GetResponseStream() ?? System.IO.Stream.Null, Encoding.UTF8))
+				{
+					errorBody = reader.ReadToEnd();
+				}
+
+				var googleError = ExtractGoogleErrorMessage(errorBody);
+				if (string.IsNullOrEmpty(googleError))
+				{
+					throw;
+				}
+
+				throw new WebException($"{e.Message} {googleError}", e, e.Status, null);
+			}
 		}
 
 		private string GetTranslation(string input)
