@@ -22,6 +22,8 @@ resources:
 trigger:
 - none
 
+pr: none
+
 variables: 
   - name: Solution
     value: '**/BCMToBilingualConverter.sln'

@@ -7,13 +7,7 @@ resources:
 
 trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2024_SR1
-  paths:
-    include:
-     - Trados Transcreate/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'
