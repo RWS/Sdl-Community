@@ -1,0 +1,30 @@
+resources:
+  repositories:
+  - repository: AppStoreApplicationsRepo
+    type: git
+    name: AppStoreApplications/AppStoreApplications
+    ref: 'Studio_2024_SR1'
+
+trigger:
+  branches:
+    include:
+      - Studio_2024_SR1
+      - develop
+      - feature/*
+  paths:
+    exclude:
+      - build/*
+
+pool: 
+  vmImage : '$(DefaultBuildVm)'
+
+variables:
+- template: build/branch-variables.yml@AppStoreApplicationsRepo
+- name: buildPlatform
+  value: 'Any CPU'
+- name: buildConfiguration
+  value: 'Release'
+
+steps:
+- template: build/jobs/build-sdlplugin.yml@AppStoreApplicationsRepo
+- template: build/jobs/publish-build-artifact-task.yml@AppStoreApplicationsRepo
