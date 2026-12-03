@@ -5,21 +5,9 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - File type definition for TMX/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - File type definition for TMX/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

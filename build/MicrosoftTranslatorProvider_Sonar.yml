@@ -7,13 +7,7 @@ resources:
 
 trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Microsoft Translator Provider/*
+pr: none
 
 variables: 
 - group: 'Microsoft Translator Provider Version'

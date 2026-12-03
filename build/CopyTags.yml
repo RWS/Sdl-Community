@@ -5,21 +5,9 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Trados Copy Tags/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Trados Copy Tags/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

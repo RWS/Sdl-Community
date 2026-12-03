@@ -5,20 +5,8 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Google Cloud Translation Provider/*
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Google Cloud Translation Provider/*
+trigger: none
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

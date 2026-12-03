@@ -1,18 +1,6 @@
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - BringBackTheButton/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - BringBackTheButton/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

@@ -7,6 +7,8 @@ resources:
 
 trigger: none
 
+pr: none
+
 #pr:
 #  branches:
 #    include:

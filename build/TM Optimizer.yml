@@ -5,21 +5,9 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - TM Optimizer/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - TM Optimizer/*
+pr: none
 
 variables:
 - group: 'SDLPLC Authenticode Credentials'

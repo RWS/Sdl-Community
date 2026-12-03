@@ -5,21 +5,9 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Target Word Count/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Target Word Count/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

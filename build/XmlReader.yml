@@ -5,20 +5,8 @@ resources:
     name: AppStoreApplications/AppStoreApplications
     ref: 'Studio_2026'
 
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - XML Reader/*
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - XML Reader/*
+trigger: none
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'

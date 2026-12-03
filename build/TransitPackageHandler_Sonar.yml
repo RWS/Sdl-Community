@@ -7,13 +7,7 @@ resources:
 
 trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - TransitPackage Handler/*
+pr: none
 
 variables: 
 - group: 'TransitPackage Handler Sonar Version'

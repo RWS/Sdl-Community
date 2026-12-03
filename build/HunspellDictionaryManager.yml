@@ -1,18 +1,6 @@
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Hunspell Dictionary Manager/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Hunspell Dictionary Manager/*
+pr: none
 
 variables:
 - group: 'SDLPLC Authenticode Credentials'

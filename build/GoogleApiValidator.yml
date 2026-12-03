@@ -1,18 +1,6 @@
-trigger:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Google API Validator/*
+trigger: none
 
-pr:
-  branches:
-    include:
-     - Studio_2026
-  paths:
-    include:
-     - Google API Validator/*
+pr: none
 
 pool: 
   vmImage : '$(DefaultBuildVm)'
