@@ -12,6 +12,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Sdl.Community.DeepLMTProvider.Client
 {
@@ -42,13 +43,33 @@ namespace Sdl.Community.DeepLMTProvider.Client
 
         public static HttpResponseMessage IsApiKeyValidResponse { get; private set; }
 
+        public static Func<string, Task<HttpResponseMessage>> UsageProbe { get; set; } =
+            baseUrl => AppInitializer.Client.GetAsync($"{baseUrl}/{VersionPath}/usage");
+
+        private static readonly object EndpointLock = new();
+        private static string _apiBaseUrl;
+
+        public static string ApiBaseUrl
+        {
+            get
+            {
+                lock (EndpointLock)
+                {
+                    if (_apiBaseUrl == null) ResolveEndpoint();
+                    return _apiBaseUrl ?? Constants.BaseUrl;
+                }
+            }
+        }
+
+        private static string VersionPath => ApiVersion?.Contains("V1") ?? true ? "v1" : "v2";
+
         private static Dictionary<string, List<string>> ChineseMappings { get; set; } = new()
         {
             ["ZH-HANS"] = ["ZH-CN", "ZH-SG", "ZH-HANS-HK", "ZH-HANS-MO"],
             ["ZH-HANT"] = ["ZH-TW", "ZH-HK", "ZH-MO"]
         };
 
-        private static string ChosenBaseUrl => ApiVersion?.Contains("V1") ?? true ? Constants.BaseUrlV1 : Constants.BaseUrlV2;
+        private static string ChosenBaseUrl => $"{ApiBaseUrl}/{VersionPath}";
 
         private static List<string> SupportedSourceLanguages { get; set; }
         private static Dictionary<string, bool> SupportedSourceLanguagesAndFormalities { get; set; }
@@ -213,15 +234,31 @@ namespace Sdl.Community.DeepLMTProvider.Client
             return ChineseMappings.FirstOrDefault(m => m.Value.Contains(languageName)).Key;
         }
 
-        private static HttpResponseMessage IsValidApiKey()
+        public static async Task<(string BaseUrl, HttpResponseMessage Response)> ResolveEndpointAsync(
+            Func<string, Task<HttpResponseMessage>> probeUsage)
         {
-            return AppInitializer.Client.GetAsync($"{ChosenBaseUrl}/usage").Result;
+            HttpResponseMessage response = null;
+            foreach (var baseUrl in Constants.BaseUrls)
+            {
+                response?.Dispose();
+                response = await probeUsage(baseUrl).ConfigureAwait(false);                if (response.StatusCode != HttpStatusCode.Forbidden) return (baseUrl, response);
+            }
+
+            return (Constants.BaseUrl, response);
+        }
+
+        private static HttpResponseMessage ResolveEndpoint()
+        {
+            var (baseUrl, response) = Task.Run(() => ResolveEndpointAsync(UsageProbe)).GetAwaiter().GetResult();
+            if ((int)response.StatusCode < 500) _apiBaseUrl = baseUrl;
+            return response;
         }
 
         private static void OnApiKeyChanged()
         {
             AppInitializer.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("DeepL-Auth-Key", ApiKey);
-            IsApiKeyValidResponse = IsValidApiKey();
+            _apiBaseUrl = null;
+            IsApiKeyValidResponse = ResolveEndpoint();
 
             if (!IsApiKeyValidResponse.IsSuccessStatusCode)
                 return;
@@ -259,7 +296,6 @@ namespace Sdl.Community.DeepLMTProvider.Client
                 Method = HttpMethod.Post,
                 RequestUri = new Uri($"{ChosenBaseUrl}/translate")
             };
-
             var response = AppInitializer.Client.SendAsync(request).Result;
             return response;
         }

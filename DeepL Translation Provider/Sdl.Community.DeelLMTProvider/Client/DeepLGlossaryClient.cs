@@ -16,7 +16,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
     {
         public string ApiVersion { get; set; }
 
-        private string ChosenBaseUrl => ApiVersion?.Contains("V1") ?? true ? Constants.BaseUrlV1 : Constants.BaseUrlV2;
+        private string ChosenBaseUrl => $"{DeepLTranslationProviderClient.ApiBaseUrl}/{(ApiVersion?.Contains("V1") ?? true ? "v1" : "v2")}";
 
         public async Task<ActionResult<GlossaryInfo>> DeleteGlossary(string apiKey, string glossaryId)
         {
