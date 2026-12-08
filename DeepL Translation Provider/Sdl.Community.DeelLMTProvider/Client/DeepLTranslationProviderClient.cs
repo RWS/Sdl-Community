@@ -51,7 +51,27 @@ namespace Sdl.Community.DeepLMTProvider.Client
 
         public static HttpResponseMessage IsApiKeyValidResponse { get; private set; }
 
-        private static string BaseUrl => $"{Constants.BaseUrl}/v2";
+        public static Func<string, Task<HttpResponseMessage>> UsageProbe { get; set; } =
+            baseUrl => AppInitializer.Client.GetAsync($"{baseUrl}/v2/usage");
+
+        private static readonly object EndpointLock = new();
+        private static string _apiBaseUrl;
+
+        // Resolved on first use, not only in the settings window: Studio translates
+        // with a key it never validated.
+        public static string ApiBaseUrl
+        {
+            get
+            {
+                lock (EndpointLock)
+                {
+                    if (_apiBaseUrl == null) ValidateApiKey();
+                    return _apiBaseUrl ?? Constants.BaseUrl;
+                }
+            }
+        }
+
+        private static string BaseUrl => $"{ApiBaseUrl}/v2";
 
         public IReadOnlyList<(string Translation, string ErrorMessage)> TranslateBatch(
             LanguagePair languageDirection,
@@ -318,14 +338,26 @@ namespace Sdl.Community.DeepLMTProvider.Client
             }
         }
 
-        private static HttpResponseMessage IsValidApiKey() =>
-            AppInitializer.Client.GetAsync($"{BaseUrl}/usage").Result;
+        public static async Task<(string BaseUrl, HttpResponseMessage Response)> ResolveEndpointAsync(
+            Func<string, Task<HttpResponseMessage>> probeUsage)
+        {
+            HttpResponseMessage response = null;
+            foreach (var baseUrl in Constants.BaseUrls)
+            {
+                response?.Dispose();
+                response = await probeUsage(baseUrl).ConfigureAwait(false);                if (response.StatusCode != HttpStatusCode.Forbidden) return (baseUrl, response);
+            }
+
+            return (Constants.BaseUrl, response);
+        }
 
         public static HttpResponseMessage ValidateApiKey()
         {
             try
             {
-                IsApiKeyValidResponse = IsValidApiKey();
+                var (baseUrl, response) = Task.Run(() => ResolveEndpointAsync(UsageProbe)).GetAwaiter().GetResult();
+                if ((int)response.StatusCode < 500) _apiBaseUrl = baseUrl;
+                IsApiKeyValidResponse = response;
             }
             catch (Exception ex)
             {
@@ -340,6 +372,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
         {
             AppInitializer.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("DeepL-Auth-Key", ApiKey);
             IsApiKeyValidResponse = null;
+            _apiBaseUrl = null;
             LanguageClientV3.ClearCache();
         }
 
@@ -356,7 +389,6 @@ namespace Sdl.Community.DeepLMTProvider.Client
                     ContractResolver = new CamelCasePropertyNamesContractResolver()
                 });
             var requestUri = new Uri($"{BaseUrl}/translate");
-
             // .NET Framework allows 2 connections per host by default, which would
             // serialize the parallel requests; raise it for DeepL's host only.
             var servicePoint = ServicePointManager.FindServicePoint(requestUri);

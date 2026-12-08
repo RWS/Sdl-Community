@@ -14,7 +14,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
     {
         public string ApiVersion { get; set; }
 
-        private string ChosenBaseUrl => Constants.BaseUrl;
+        private string ChosenBaseUrl => DeepLTranslationProviderClient.ApiBaseUrl;
 
         public async Task<ActionResult<List<GlossaryInfo>>> GetGlossaries(string apiKey, bool continueOnCapturedContext = true)
         {

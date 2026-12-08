@@ -17,7 +17,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
             var request = new HttpRequestMessage
             {
                 Method = HttpMethod.Get,
-                RequestUri = new Uri("https://api.deepl.com/v3/style_rules"),
+                RequestUri = new Uri($"{DeepLTranslationProviderClient.ApiBaseUrl}/v3/style_rules"),
                 Headers =
                 {
                     { "Authorization", $"DeepL-Auth-Key {apiKey}" },

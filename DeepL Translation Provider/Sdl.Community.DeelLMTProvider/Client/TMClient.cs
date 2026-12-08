@@ -15,7 +15,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
         private const int PageSize = 25;
         private static readonly Logger Logger = Log.GetLogger(nameof(TMClient));
 
-        private static string BaseUrl => Constants.BaseUrl;
+        private static string BaseUrl => DeepLTranslationProviderClient.ApiBaseUrl;
 
         public async Task<ActionResult<List<TranslationMemoryInfo>>> GetTranslationMemoriesAsync(string apiKey, bool continueOnCapturedContext = true)
         {

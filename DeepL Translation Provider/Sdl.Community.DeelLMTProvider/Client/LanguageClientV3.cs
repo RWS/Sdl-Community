@@ -22,7 +22,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
 
         private static readonly Logger Logger = Log.GetLogger(nameof(LanguageClientV3));
 
-        private static string BaseUrl => Constants.BaseUrl;
+        private static string BaseUrl => DeepLTranslationProviderClient.ApiBaseUrl;
 
         public static void ClearCache() => Cache.Clear();
 
