@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -195,18 +196,7 @@ namespace LanguageWeaverProvider.ViewModel
                 var mappedTarget = mappedLanguagePairs.FirstOrDefault(mappedLang => mappedLang.TradosCode.Equals(languagePair.TargetCultureName));
                 var displayName = $"{mappedSource.Name} ({mappedSource.Region}) - {mappedTarget?.Name} ({mappedTarget?.Region})";
 
-                var currentModel = originalPairMappings?.FirstOrDefault(pair => pair.DisplayName.Equals(displayName));
-                if (currentModel is not null
-                 && mappedSource.LanguageCode.Equals(currentModel.SourceCode)
-                 && mappedTarget.LanguageCode.Equals(currentModel.TargetCode))
-                {
-                    PairMappings.Add(currentModel);
-                    continue;
-                }
-
-                var models = accountModels.Where(model => model.SourceLanguageId.Equals(mappedSource.LanguageCode) && model.TargetLanguageId.Equals(mappedTarget.LanguageCode))
-                                          .Select(model => model.Clone())
-                                          .ToList();
+                var models = GetModels(accountModels, mappedSource.LanguageCode, mappedTarget.LanguageCode, languagePair.SourceCultureName, languagePair.TargetCultureName);
                 if (!models.Any())
                 {
                     models.Add(new PairModel()
@@ -218,7 +208,18 @@ namespace LanguageWeaverProvider.ViewModel
                     });
                 }
 
-                var dictionaries = accountDictionaries.Where(dictionary => dictionary.Source.Equals(mappedSource.LanguageCode) && dictionary.Target.Equals(mappedTarget.LanguageCode))
+                var sourceCode = models[0].SourceLanguageId;
+                var targetCode = models[0].TargetLanguageId;
+                var currentModel = originalPairMappings?.FirstOrDefault(pair => pair.DisplayName.Equals(displayName));
+                if (currentModel is not null
+                 && sourceCode.Equals(currentModel.SourceCode)
+                 && targetCode.Equals(currentModel.TargetCode))
+                {
+                    PairMappings.Add(currentModel);
+                    continue;
+                }
+
+                var dictionaries = accountDictionaries.Where(dictionary => dictionary.Source.Equals(sourceCode) && dictionary.Target.Equals(targetCode))
                                                       .OrderBy(dictionary => dictionary.Name)
                                                       .Select(dictionary => dictionary.Clone())
                                                       .ToList();
@@ -227,8 +228,8 @@ namespace LanguageWeaverProvider.ViewModel
                 PairMappings.Add(new PairMapping
                 {
                     DisplayName = displayName,
-                    SourceCode = mappedSource.LanguageCode,
-                    TargetCode = mappedTarget.LanguageCode,
+                    SourceCode = sourceCode,
+                    TargetCode = targetCode,
                     LanguagePair = languagePair,
                     Models = models,
                     SelectedModel = SelectDefault(_translationOptions.PluginVersion, models),
@@ -237,6 +238,31 @@ namespace LanguageWeaverProvider.ViewModel
             }
 
             LoadingAction = null;
+        }
+
+        public static List<PairModel> GetModels(IEnumerable<PairModel> accountModels, string sourceCode, string targetCode, string sourceCultureName, string targetCultureName)
+        {
+            return (from source in GetCodeCandidates(sourceCode, sourceCultureName).Distinct()
+                    from target in GetCodeCandidates(targetCode, targetCultureName).Distinct()
+                    select accountModels.Where(model => model.SourceLanguageId == source && model.TargetLanguageId == target)
+                                        .Select(model => model.Clone())
+                                        .ToList())
+                   .FirstOrDefault(models => models.Any()) ?? [];
+        }
+
+        private static IEnumerable<string> GetCodeCandidates(string languageCode, string cultureName)
+        {
+            yield return languageCode;
+            CultureInfo culture;
+            try { culture = CultureInfo.GetCultureInfo(cultureName).Parent; }
+            catch (CultureNotFoundException) { yield break; }
+
+            var languageCodes = DatabaseControl.GetLanguageCodes();
+            for (; culture.Name != string.Empty; culture = culture.Parent)
+            {
+                if (languageCodes.FirstOrDefault(language => language.TradosCode == culture.Name)?.LanguageCode is string parentCode)
+                    yield return parentCode;
+            }
         }
 
         public static PairModel SelectDefault(PluginVersion pluginVersion, IReadOnlyList<PairModel> models)
