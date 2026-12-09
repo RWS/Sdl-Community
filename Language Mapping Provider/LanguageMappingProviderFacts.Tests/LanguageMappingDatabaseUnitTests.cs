@@ -263,6 +263,134 @@ public class LanguageMappingDatabaseUnitTests
 	}
 
 	[Fact]
+	public void Seeding_ExactTradosCodeMatch_WinsOverNameMatch()
+	{
+		var languageCode = SeedAndGetLanguageCode("es-ES",
+			new LanguageMapping { Name = "Spanish", TradosCode = "es", LanguageCode = "spa" },
+			new LanguageMapping { Name = "Spanish", Region = "Spain", TradosCode = "es-ES", LanguageCode = "ess" });
+
+		Assert.Equal("ess", languageCode);
+	}
+
+	[Theory]
+	[InlineData("sr-Cyrl-RS", "src")]
+	[InlineData("sr-Latn-RS", "srp")]
+	[InlineData("zh-TW", "cht")]
+	[InlineData("nb-NO", "nor")]
+	public void Seeding_NoExactTradosCodeMatch_FallsBackToParentCulture(string tradosCode, string expectedLanguageCode)
+	{
+		var languageCode = SeedAndGetLanguageCode(tradosCode,
+			new LanguageMapping { Name = "Serbian", TradosCode = "sr", LanguageCode = "srp" },
+			new LanguageMapping { Name = "Serbian", Region = "Cyrillic", TradosCode = "sr-Cyrl", LanguageCode = "src" },
+			new LanguageMapping { Name = "Chinese", Region = "Traditional", TradosCode = "zh-Hant", LanguageCode = "cht" },
+			new LanguageMapping { Name = "Norwegian", TradosCode = "no", LanguageCode = "nor" });
+
+		Assert.Equal(expectedLanguageCode, languageCode);
+	}
+
+	[Theory]
+	[InlineData("hi-x-bh-SDL", "bih")]
+	[InlineData("en-x-bi-SDL", "n/a")]
+	public void Seeding_PrivateUseTradosCode_DoesNotFallBackToHostLanguage(string tradosCode, string expectedLanguageCode)
+	{
+		var languageCode = SeedAndGetLanguageCode(tradosCode,
+			new LanguageMapping { Name = "Hindi", TradosCode = "hi", LanguageCode = "hin" },
+			new LanguageMapping { Name = "Bihari", TradosCode = "bh", LanguageCode = "bih" },
+			new LanguageMapping { Name = "English", TradosCode = "en", LanguageCode = "eng" });
+
+		Assert.Equal(expectedLanguageCode, languageCode);
+	}
+
+	[Theory]
+	[InlineData("sr-Cyrl-RS", "sr")]
+	[InlineData("zh-TW", "zh-TW")]
+	public void Seeding_EntriesWithoutTradosCode_KeepNameAndRegionMatch(string tradosCode, string expectedLanguageCode)
+	{
+		var languageCode = SeedAndGetLanguageCode(tradosCode,
+			new LanguageMapping { Name = "Serbian", LanguageCode = "sr" },
+			new LanguageMapping { Name = "Chinese", Region = "Traditional, Taiwan", LanguageCode = "zh-TW" },
+			new LanguageMapping { Name = "Chinese", LanguageCode = "zh-CN" });
+
+		Assert.Equal(expectedLanguageCode, languageCode);
+	}
+
+	[Theory]
+	[InlineData("sr-Cyrl-RS", "src")]
+	[InlineData("nb-NO", "nor")]
+	public void ExistingDatabase_RowWithPreviousDefault_GetsNewDefault(string tradosCode, string expectedLanguageCode)
+	{
+		Assert.Equal(expectedLanguageCode, UpgradeAndGetLanguageCode(tradosCode, userLanguageCode: null));
+	}
+
+	[Fact]
+	public void ExistingDatabase_RowEditedByUser_KeepsUserCode()
+	{
+		Assert.Equal("custom", UpgradeAndGetLanguageCode("sr-Cyrl-RS", userLanguageCode: "custom"));
+	}
+
+	[Fact]
+	public void Assembly_HasVersion_SoPluginsShippingOlderCopiesLoadSideBySide()
+	{
+		Assert.Equal(new Version(1, 1, 0, 0), typeof(LanguageMappingDatabase).Assembly.GetName().Version);
+	}
+
+	private static string UpgradeAndGetLanguageCode(string tradosCode, string userLanguageCode)
+	{
+		var previousPluginSupportedLanguages = new List<LanguageMapping> { new LanguageMapping { Name = "Serbian", LanguageCode = "srp" } };
+		var pluginSupportedLanguages = new List<LanguageMapping>
+		{
+			new LanguageMapping { Name = "Serbian", TradosCode = "sr", LanguageCode = "srp" },
+			new LanguageMapping { Name = "Serbian", Region = "Cyrillic", TradosCode = "sr-Cyrl", LanguageCode = "src" },
+			new LanguageMapping { Name = "Norwegian", TradosCode = "no", LanguageCode = "nor" }
+		};
+
+		var pluginName = "seeding" + Guid.NewGuid().ToString("N");
+		LanguageMappingDatabase database = null;
+		try
+		{
+			using (var previousDatabase = new LanguageMappingDatabase(pluginName, previousPluginSupportedLanguages))
+			{
+				if (userLanguageCode is not null)
+				{
+					var row = previousDatabase.GetMappedLanguages().Single(x => x.TradosCode == tradosCode);
+					previousDatabase.UpdateAt(row.Index, nameof(row.LanguageCode), userLanguageCode);
+				}
+			}
+
+			database = new LanguageMappingDatabase(pluginName, pluginSupportedLanguages, previousPluginSupportedLanguages);
+			return database.GetMappedLanguages().Single(x => x.TradosCode == tradosCode).LanguageCode;
+		}
+		finally
+		{
+			database?.Dispose();
+			DeleteDatabase(pluginName);
+		}
+	}
+
+	private static string SeedAndGetLanguageCode(string tradosCode, params LanguageMapping[] pluginSupportedLanguages)
+	{
+		var pluginName = "seeding" + Guid.NewGuid().ToString("N");
+		LanguageMappingDatabase database = null;
+		try
+		{
+			database = new LanguageMappingDatabase(pluginName, pluginSupportedLanguages);
+			return database.GetMappedLanguages().Single(x => x.TradosCode == tradosCode).LanguageCode;
+		}
+		finally
+		{
+			database?.Dispose();
+			DeleteDatabase(pluginName);
+		}
+	}
+
+	private static void DeleteDatabase(string pluginName)
+	{
+		System.IO.File.Delete(System.IO.Path.Combine(
+			Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+			"Trados AppStore", "Language Mapping Provider", pluginName + "data.sqlite3"));
+	}
+
+	[Fact]
 	public void GetMappedLanguages_ReturnsData()
 	{
 		var result = _database.GetMappedLanguages();

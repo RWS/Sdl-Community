@@ -40,6 +40,11 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
     /// 
     /// <exception cref="DatabaseInitializationException">Thrown when the <paramref name="pluginSupportedLanguages"/> is not set and the database doesn't exist.</exception>
     public LanguageMappingDatabase(string pluginName, IList<LanguageMapping> pluginSupportedLanguages)
+        : this(pluginName, pluginSupportedLanguages, null)
+    {
+    }
+
+    public LanguageMappingDatabase(string pluginName, IList<LanguageMapping> pluginSupportedLanguages, IList<LanguageMapping> previousPluginSupportedLanguages)
     {
         _pluginSupportedLanguages = pluginSupportedLanguages;
         _filePath = string.Format(Constants.DatabaseFilePath, pluginName);
@@ -48,6 +53,7 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
         EnsureDatabaseFileExists();
         EnsureLanguageMappingTableInitialized();
         LoadMappedLanguages();
+        UpdateDefaultLanguageCodes(previousPluginSupportedLanguages);
     }
 
     public int Count => _mappedLanguagesDictionary.Count;
@@ -354,15 +360,84 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
 
     private void UpdateMappingCodes(IEnumerable<LanguageMapping> mappingList)
     {
-        var mappingDictionary = _pluginSupportedLanguages?.ToDictionary(l => (l?.Name, l?.Region), l => l?.LanguageCode);
+        var getDefaultLanguageCode = CreateDefaultLanguageCodeResolver(_pluginSupportedLanguages);
         foreach (var mappedLanguage in mappingList)
         {
-            if (mappingDictionary.TryGetValue((mappedLanguage.Name, mappedLanguage.Region), out var languageCode)
-             || mappingDictionary.TryGetValue((mappedLanguage.Name, null), out languageCode)
-             || mappingDictionary.TryGetValue((mappedLanguage.Name, string.Empty), out languageCode))
+            if (getDefaultLanguageCode(mappedLanguage) is string languageCode)
             {
                 mappedLanguage.LanguageCode = languageCode;
             }
+        }
+    }
+
+    private void UpdateDefaultLanguageCodes(IList<LanguageMapping> previousPluginSupportedLanguages)
+    {
+        if (previousPluginSupportedLanguages is null)
+        {
+            return;
+        }
+
+        var getDefaultLanguageCode = CreateDefaultLanguageCodeResolver(_pluginSupportedLanguages);
+        var getPreviousDefaultLanguageCode = CreateDefaultLanguageCodeResolver(previousPluginSupportedLanguages);
+        foreach (var mappedLanguage in _mappedLanguagesDictionary.Values.ToList())
+        {
+            var previousLanguageCode = getPreviousDefaultLanguageCode(mappedLanguage) ?? Constants.UndefinedLanguageCode;
+            if (mappedLanguage.LanguageCode == previousLanguageCode
+             && getDefaultLanguageCode(mappedLanguage) is string languageCode
+             && languageCode != mappedLanguage.LanguageCode)
+            {
+                UpdateAt(mappedLanguage.Index, nameof(mappedLanguage.LanguageCode), languageCode);
+            }
+        }
+    }
+
+    private static Func<LanguageMapping, string> CreateDefaultLanguageCodeResolver(IList<LanguageMapping> pluginSupportedLanguages)
+    {
+        var mappingDictionary = pluginSupportedLanguages.ToDictionary(l => (l?.Name, l?.Region), l => l?.LanguageCode);
+        var codeDictionary = pluginSupportedLanguages
+            .Where(l => !string.IsNullOrEmpty(l?.TradosCode))
+            .ToDictionary(l => l.TradosCode, l => l.LanguageCode, StringComparer.OrdinalIgnoreCase);
+
+        return mappedLanguage =>
+        {
+            var languageCode = GetCodeCandidates(mappedLanguage.TradosCode)
+                .Where(codeDictionary.ContainsKey)
+                .Select(code => codeDictionary[code])
+                .FirstOrDefault();
+            return languageCode is not null
+                || mappingDictionary.TryGetValue((mappedLanguage.Name, mappedLanguage.Region), out languageCode)
+                || mappingDictionary.TryGetValue((mappedLanguage.Name, null), out languageCode)
+                || mappingDictionary.TryGetValue((mappedLanguage.Name, string.Empty), out languageCode)
+                ? languageCode
+                : null;
+        };
+    }
+
+    private static IEnumerable<string> GetCodeCandidates(string tradosCode)
+    {
+        yield return tradosCode;
+        if (tradosCode.Contains("-x-"))
+        {
+            yield break;
+        }
+
+        CultureInfo culture = null;
+        try
+        {
+            culture = CultureInfo.GetCultureInfo(tradosCode);
+        }
+        catch (CultureNotFoundException)
+        {
+        }
+
+        for (; culture is not null && culture.Name != string.Empty; culture = culture.Parent)
+        {
+            yield return culture.Name;
+        }
+
+        for (var i = tradosCode.LastIndexOf('-'); i > 0; i = tradosCode.LastIndexOf('-', i - 1))
+        {
+            yield return tradosCode.Substring(0, i);
         }
     }
 

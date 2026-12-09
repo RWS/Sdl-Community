@@ -6,12 +6,13 @@
     <IsTestProject>true</IsTestProject>
     <TargetFramework>net48</TargetFramework>
         <PlatformTarget>x64</PlatformTarget>
-
+		<TradosFolder>$(ProgramW6432)\Trados\Trados Studio\Studio19</TradosFolder>
 	</PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.3.2" />
     <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5" />
     <PackageReference Include="coverlet.collector" Version="3.1.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -20,6 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LanguageMappingProvider\LanguageMappingProvider.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(TradosFolder)\SQLite.Interop.dll" Link="SQLite.Interop.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
 </Project>
