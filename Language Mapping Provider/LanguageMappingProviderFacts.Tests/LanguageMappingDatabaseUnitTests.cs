@@ -328,22 +328,58 @@ public class LanguageMappingDatabaseUnitTests
 		Assert.Equal("custom", UpgradeAndGetLanguageCode("sr-Cyrl-RS", userLanguageCode: "custom"));
 	}
 
+	private static readonly List<LanguageMapping> previousPluginSupportedLanguages = new() { new LanguageMapping { Name = "Serbian", LanguageCode = "srp" } };
+	private static readonly List<LanguageMapping> pluginSupportedLanguages = new()
+	{
+		new LanguageMapping { Name = "Serbian", TradosCode = "sr", LanguageCode = "srp" },
+		new LanguageMapping { Name = "Serbian", Region = "Cyrillic", TradosCode = "sr-Cyrl", LanguageCode = "src" },
+		new LanguageMapping { Name = "Norwegian", TradosCode = "no", LanguageCode = "nor" }
+	};
+
+	[Fact]
+	public void ExistingDatabase_RowSetBackToPreviousDefaultAfterUpgrade_KeepsIt()
+	{
+		Assert.Equal("srp", OpenWithPreviousListAndGetLanguageCode("sr-Cyrl-RS", pluginName =>
+		{
+			using var upgradedDatabase = new LanguageMappingDatabase(pluginName, pluginSupportedLanguages, previousPluginSupportedLanguages);
+			var row = upgradedDatabase.GetMappedLanguages().Single(x => x.TradosCode == "sr-Cyrl-RS");
+			upgradedDatabase.UpdateAt(row.Index, nameof(row.LanguageCode), "srp");
+		}));
+	}
+
+	[Fact]
+	public void ExistingDatabase_OpenedWithoutPreviousList_IsStillUpgradedLater()
+	{
+		Assert.Equal("src", OpenWithPreviousListAndGetLanguageCode("sr-Cyrl-RS", pluginName =>
+			new LanguageMappingDatabase(pluginName, pluginSupportedLanguages).Dispose()));
+	}
+
+	private static string OpenWithPreviousListAndGetLanguageCode(string tradosCode, Action<string> afterSeedingWithPreviousList)
+	{
+		var pluginName = "seeding" + Guid.NewGuid().ToString("N");
+		LanguageMappingDatabase database = null;
+		try
+		{
+			new LanguageMappingDatabase(pluginName, previousPluginSupportedLanguages).Dispose();
+			afterSeedingWithPreviousList(pluginName);
+			database = new LanguageMappingDatabase(pluginName, pluginSupportedLanguages, previousPluginSupportedLanguages);
+			return database.GetMappedLanguages().Single(x => x.TradosCode == tradosCode).LanguageCode;
+		}
+		finally
+		{
+			database?.Dispose();
+			DeleteDatabase(pluginName);
+		}
+	}
+
 	[Fact]
 	public void Assembly_HasVersion_SoPluginsShippingOlderCopiesLoadSideBySide()
 	{
-		Assert.Equal(new Version(1, 1, 0, 0), typeof(LanguageMappingDatabase).Assembly.GetName().Version);
+		Assert.Equal(new Version(1, 1, 1, 0), typeof(LanguageMappingDatabase).Assembly.GetName().Version);
 	}
 
 	private static string UpgradeAndGetLanguageCode(string tradosCode, string userLanguageCode)
 	{
-		var previousPluginSupportedLanguages = new List<LanguageMapping> { new LanguageMapping { Name = "Serbian", LanguageCode = "srp" } };
-		var pluginSupportedLanguages = new List<LanguageMapping>
-		{
-			new LanguageMapping { Name = "Serbian", TradosCode = "sr", LanguageCode = "srp" },
-			new LanguageMapping { Name = "Serbian", Region = "Cyrillic", TradosCode = "sr-Cyrl", LanguageCode = "src" },
-			new LanguageMapping { Name = "Norwegian", TradosCode = "no", LanguageCode = "nor" }
-		};
-
 		var pluginName = "seeding" + Guid.NewGuid().ToString("N");
 		LanguageMappingDatabase database = null;
 		try

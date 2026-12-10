@@ -217,6 +217,20 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
         }
     }
 
+    private object ExecuteScalar(string syntax)
+    {
+        OpenConnection();
+        try
+        {
+            using var command = new SQLiteCommand(syntax, _sqliteConnection);
+            return command.ExecuteScalar();
+        }
+        finally
+        {
+            CloseConnection();
+        }
+    }
+
     private void OpenConnection()
     {
         if (_sqliteConnection.State != ConnectionState.Open)
@@ -264,33 +278,9 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
         }
     }
 
-    private bool TableExists()
-    {
-        OpenConnection();
-        try
-        {
-            using var command = new SQLiteCommand(Constants.SQL_TableExists, _sqliteConnection);
-            return command.ExecuteScalar() is not null;
-        }
-        finally
-        {
-            CloseConnection();
-        }
-    }
+    private bool TableExists() => ExecuteScalar(Constants.SQL_TableExists) is not null;
 
-    private bool TableHasData()
-    {
-        OpenConnection();
-        try
-        {
-            using var command = new SQLiteCommand(Constants.SQL_HasAnyData, _sqliteConnection);
-            return Convert.ToInt32(command.ExecuteScalar()) > 0;
-        }
-        finally
-        {
-            CloseConnection();
-        }
-    }
+    private bool TableHasData() => Convert.ToInt32(ExecuteScalar(Constants.SQL_HasAnyData)) > 0;
 
     private void CreateNewTable()
     {
@@ -372,7 +362,7 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
 
     private void UpdateDefaultLanguageCodes(IList<LanguageMapping> previousPluginSupportedLanguages)
     {
-        if (previousPluginSupportedLanguages is null)
+        if (previousPluginSupportedLanguages is null || DefaultLanguageCodesUpdated())
         {
             return;
         }
@@ -389,7 +379,11 @@ public class LanguageMappingDatabase : ILanguageMappingDatabase, IDisposable
                 UpdateAt(mappedLanguage.Index, nameof(mappedLanguage.LanguageCode), languageCode);
             }
         }
+
+        ExecuteCommand(Constants.SQL_SetDefaultLanguageCodesUpdated);
     }
+
+    private bool DefaultLanguageCodesUpdated() => Convert.ToInt32(ExecuteScalar(Constants.SQL_GetUserVersion)) > 0;
 
     private static Func<LanguageMapping, string> CreateDefaultLanguageCodeResolver(IList<LanguageMapping> pluginSupportedLanguages)
     {
