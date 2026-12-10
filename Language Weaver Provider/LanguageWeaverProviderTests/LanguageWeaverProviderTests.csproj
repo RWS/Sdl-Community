@@ -37,6 +37,9 @@
     <Reference Include="Sdl.FileTypeSupport.Framework.Core">
       <HintPath>$(TradosFolder)\Sdl.FileTypeSupport.Framework.Core.dll</HintPath>
     </Reference>
+    <Reference Include="Sdl.ProjectAutomation.AutomaticTasks">
+      <HintPath>$(TradosFolder)\Sdl.ProjectAutomation.AutomaticTasks.dll</HintPath>
+    </Reference>
     <Reference Include="System.Data.SQLite">
       <HintPath>$(TradosFolder)\System.Data.SQLite.dll</HintPath>
     </Reference>

@@ -336,7 +336,7 @@ public class TranslationProviderLanguageDirection : ITranslationProviderLanguage
             Translation = evaluatedSegment.Translation.ToString(),
             QualityEstimation = evaluatedSegment.QualityEstimation,
             SegmentId = _currentTranslationUnit.DocumentSegmentPair.Properties.Id,
-            TargetLanguageCode = pairMapping.TargetCode,
+            TargetCultureName = TargetLanguage.Name,
             FileName = fileName,
             AutosendFeedback = _translationOptions.ProviderSettings.AutosendFeedback
         };
