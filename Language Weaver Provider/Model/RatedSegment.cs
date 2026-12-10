@@ -16,7 +16,7 @@ namespace LanguageWeaverProvider.Model
 
 		public SegmentId SegmentId { get; set; }
 
-		public string TargetLanguageCode { get; set; }
+		public string TargetCultureName { get; set; }
 
         //TODO: Developer named variable FileName, but it stores the FilePath; needs to be revised to avoid confusion
         public string FileName { get; set; }

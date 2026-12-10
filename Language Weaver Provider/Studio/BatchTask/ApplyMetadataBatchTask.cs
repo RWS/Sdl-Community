@@ -1,7 +1,5 @@
 ﻿using LanguageWeaverProvider.BatchTask.Model;
-using LanguageWeaverProvider.LanguageMappingProvider;
 using LanguageWeaverProvider.Model;
-using Sdl.Core.Globalization;
 using Sdl.FileTypeSupport.Framework.Core.Utilities.BilingualApi;
 using Sdl.FileTypeSupport.Framework.IntegrationApi;
 using Sdl.ProjectAutomation.AutomaticTasks;
@@ -46,18 +44,9 @@ namespace LanguageWeaverProvider.BatchTask
             var filePath = projectFile.LocalFilePath;
             var fileName = System.IO.Path.GetFileName(filePath);
 
-            if (GetCurrentProjectLanguageCode(projectFile.Language.CultureInfo) is not string languageCode)
-            {
-                return;
-            }
-
-            //TODO: Developer named variable FileName, but it stores the FilePath; needs to be revised to avoid confusion
             lock (ApplicationInitializer.RatedSegmentsLock)
             {
-                _ratedSegments = ApplicationInitializer.RatedSegments.Where(seg =>
-                    seg is not null &&
-                    seg.TargetLanguageCode == languageCode &&
-                    string.Equals(System.IO.Path.GetFileName(seg.FileName), fileName)).ToList();
+                _ratedSegments = RatedSegmentsFor(ApplicationInitializer.RatedSegments, projectFile.Language.CultureInfo, fileName);
             }
             if (!_ratedSegments.Any())
             {
@@ -72,7 +61,6 @@ namespace LanguageWeaverProvider.BatchTask
 
             var metadataTransferObject = new MetadataTransferObject
             {
-                TargetLanguage = languageCode,
                 FilePath = filePath,
                 SegmentIds = _ratedSegments.Select(x => x.SegmentId).ToList(),
                 TranslationOriginData = translationOriginData
@@ -89,10 +77,13 @@ namespace LanguageWeaverProvider.BatchTask
             multiFileConverter?.AddBilingualProcessor(processorHandler);
         }
 
-        private string GetCurrentProjectLanguageCode(CultureInfo cultureInfo)
+        public static List<RatedSegment> RatedSegmentsFor(IEnumerable<RatedSegment> ratedSegments, CultureInfo targetCulture, string fileName)
         {
-            var cultureCode = new CultureCode(cultureInfo);
-            return DatabaseControl.GetLanguageCode(cultureCode);
+            //TODO: Developer named variable FileName, but it stores the FilePath; needs to be revised to avoid confusion
+            return ratedSegments.Where(seg =>
+                seg is not null &&
+                seg.TargetCultureName == targetCulture.Name &&
+                string.Equals(System.IO.Path.GetFileName(seg.FileName), fileName)).ToList();
         }
     }
 }
