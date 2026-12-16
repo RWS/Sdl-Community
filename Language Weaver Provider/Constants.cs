@@ -14,6 +14,8 @@
         public const string TraceAppKey = "Trace-App";
 		public const string TraceAppValue = "Trados Studio";
 		public const string TraceAppVersionKey = "Trace-App-Version";
+		public const string GroupIdKey = "X-Group-Id";
+		public const string CloudDefaultGroupName = "Default Group";
 
 		// Plugin Name
 		public const string PluginShortName = "Language Weaver";

@@ -104,14 +104,47 @@
                     <RowDefinition  Height="*" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0"
-                           Text="{x:Static root:PluginResources.CloudMappingView_WelcomeMessage}"
-                           Foreground="{DynamicResource Rws.Text.Default}"
-                           FontSize="12"
-                           FontWeight="DemiBold"
-                           Focusable="True"
-                           Margin="16 0"
-                           TextWrapping="Wrap" />
+                <DockPanel Grid.Row="0"
+                           Margin="16 0">
+                    <StackPanel DockPanel.Dock="Right"
+                                Orientation="Horizontal"
+                                Visibility="{Binding Groups, Converter={StaticResource EmptyCollectionToVisibilityConverter}}"
+                                Margin="16 0 0 0">
+                        <TextBlock Text="{x:Static root:PluginResources.PairMappingView_Group}"
+                                   Foreground="{DynamicResource Rws.Text.Default}"
+                                   FontSize="12"
+                                   FontWeight="DemiBold"
+                                   VerticalAlignment="Center"
+                                   Margin="0 0 8 0" />
+
+                        <ComboBox ItemsSource="{Binding Groups}"
+                                  SelectedItem="{Binding SelectedGroup}"
+                                  Style="{StaticResource Sdl.ComboBox.Generic.Style}"
+                                  AutomationProperties.Name="{x:Static root:PluginResources.PairMappingView_Group}"
+                                  AutomationProperties.HelpText="{x:Static root:PluginResources.PairMappingView_Group_ToolTip}"
+                                  ToolTip="{x:Static root:PluginResources.PairMappingView_Group_ToolTip}"
+                                  VerticalContentAlignment="Center"
+                                  Cursor="Hand"
+                                  Width="240"
+                                  Height="28">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Padding="2 4" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <TextBlock Text="{x:Static root:PluginResources.CloudMappingView_WelcomeMessage}"
+                               Foreground="{DynamicResource Rws.Text.Default}"
+                               FontSize="12"
+                               FontWeight="DemiBold"
+                               Focusable="True"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+                </DockPanel>
 
                 <Border Grid.Row="1"
                         BorderThickness="1 1 1 0"

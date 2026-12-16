@@ -23,5 +23,15 @@ public class AccessToken
 
     public Uri BaseUri { get; set; }
 
+    [JsonIgnore]
+    public string GroupId { get; set; }
+
     public EdgeUserPermissions EdgeUserPermissions { get; set; }
+
+    public AccessToken WithGroup(string groupId)
+    {
+        var token = (AccessToken)MemberwiseClone();
+        token.GroupId = groupId;
+        return token;
+    }
 }

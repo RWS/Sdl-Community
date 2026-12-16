@@ -996,6 +996,24 @@ namespace LanguageWeaverProvider {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Group.
+        /// </summary>
+        public static string PairMappingView_Group {
+            get {
+                return ResourceManager.GetString("PairMappingView_Group", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Language Weaver group whose language pairs and settings this project uses.
+        /// </summary>
+        public static string PairMappingView_Group_ToolTip {
+            get {
+                return ResourceManager.GetString("PairMappingView_Group_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Select dictionaries.
         /// </summary>
         public static string PairModel_Dictionary_NotSelected {
@@ -1145,6 +1163,15 @@ namespace LanguageWeaverProvider {
             get {
                 object obj = ResourceManager.GetObject("TellMe_SourceCode", resourceCulture);
                 return ((System.Drawing.Icon)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Your Language Weaver group for this project is not set or no longer available to you. Open the Language Weaver settings from Project Settings, check the selected models and click Confirm..
+        /// </summary>
+        public static string Translation_GroupNotUsable {
+            get {
+                return ResourceManager.GetString("Translation_GroupNotUsable", resourceCulture);
             }
         }
         

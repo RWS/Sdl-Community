@@ -31,8 +31,11 @@ namespace LanguageWeaverProvider.ViewModel
         private readonly LanguagePair[] _languagePairs;
         private readonly ITranslationOptions _translationOptions;
 
+        private string _groupId;
+        private IReadOnlyList<CloudGroup> _groups = [];
         private string _loadingAction;
         private ObservableCollection<PairMapping> _pairMappings;
+        private CloudGroup _selectedGroup;
         private PairMapping _selectedPairMapping;
         private SettingsViewModel _settingsViewModel;
         private bool _showSettingsView;
@@ -55,6 +58,16 @@ namespace LanguageWeaverProvider.ViewModel
         public event CloseWindowEventRaiser CloseEventRaised;
 
         public ICommand CloseCommand { get; private set; }
+
+        public IReadOnlyList<CloudGroup> Groups
+        {
+            get => _groups;
+            private set
+            {
+                _groups = value;
+                OnPropertyChanged();
+            }
+        }
 
         public string LoadingAction
         {
@@ -90,6 +103,16 @@ namespace LanguageWeaverProvider.ViewModel
         public ICommand SaveCommand { get; private set; }
 
         public ICommand SignInAgainCommand { get; private set; }
+
+        public CloudGroup SelectedGroup
+        {
+            get => _selectedGroup;
+            set
+            {
+                if (value is null || value == _selectedGroup) return;
+                SwitchGroup(value);
+            }
+        }
 
         public PairMapping SelectedPairMapping
         {
@@ -143,28 +166,29 @@ namespace LanguageWeaverProvider.ViewModel
             return result == System.Windows.MessageBoxResult.Yes;
         }
 
-        private async void CreatePairMappings()
+        private async Task<bool> CreatePairMappings()
         {
             var originalPairMappings = PairMappings;
             PairMappings = [];
             var mappedLanguages = _languageMappingDatabase.GetMappedLanguages();
             IEnumerable<PairModel> accountModels;
             IEnumerable<PairDictionary> accountDictionaries;
+            var accessToken = _translationOptions.AccessToken?.WithGroup(_groupId);
             try
             {
                 LoadingAction = "Getting models...";
                 accountModels = _translationOptions.PluginVersion switch
                 {
-                    PluginVersion.LanguageWeaverCloud => await CloudService.GetResources<PairModel>(_translationOptions.AccessToken, CloudResources.LanguagePairs),
-                    PluginVersion.LanguageWeaverEdge => await EdgeService.GetLanguagePairs(_translationOptions.AccessToken),
+                    PluginVersion.LanguageWeaverCloud => await CloudService.GetResources<PairModel>(accessToken, CloudResources.LanguagePairs),
+                    PluginVersion.LanguageWeaverEdge => await EdgeService.GetLanguagePairs(accessToken),
                     _ => throw new ArgumentException("Unsupport PluginVersion value")
                 };
 
                 LoadingAction = "Getting dictionaries...";
                 accountDictionaries = _translationOptions.PluginVersion switch
                 {
-                    PluginVersion.LanguageWeaverCloud => await CloudService.GetResources<PairDictionary>(_translationOptions.AccessToken, CloudResources.Dictionaries),
-                    PluginVersion.LanguageWeaverEdge => await EdgeService.GetDictionaries(_translationOptions.AccessToken),
+                    PluginVersion.LanguageWeaverCloud => await CloudService.GetResources<PairDictionary>(accessToken, CloudResources.Dictionaries),
+                    PluginVersion.LanguageWeaverEdge => await EdgeService.GetDictionaries(accessToken),
                     _ => throw new ArgumentException("Unsupport PluginVersion value")
                 };
             }
@@ -177,14 +201,14 @@ namespace LanguageWeaverProvider.ViewModel
                     ? "Language Weaver did not send your account's models in time. Check your network connection and try again."
                     : ex.Message;
                 ex.ShowDialog("Getting models", message, true);
-                return;
+                return false;
             }
 
             if (accountModels is null)
             {
                 PairMappings = originalPairMappings;
                 LoadingAction = null;
-                return;
+                return false;
             }
 
             accountDictionaries ??= [];
@@ -238,6 +262,7 @@ namespace LanguageWeaverProvider.ViewModel
             }
 
             LoadingAction = null;
+            return true;
         }
 
         public static List<PairModel> GetModels(IEnumerable<PairModel> accountModels, string sourceCode, string targetCode, string sourceCultureName, string targetCultureName)
@@ -272,6 +297,25 @@ namespace LanguageWeaverProvider.ViewModel
                    models.FirstOrDefault();
         }
 
+        public static CloudGroup SelectInitialGroup(IReadOnlyList<CloudGroup> groups, string savedGroupId)
+        {
+            if (groups.Count < 2)
+            {
+                return null;
+            }
+
+            return groups.FirstOrDefault(group => group.Id == savedGroupId) ??
+                   groups.FirstOrDefault(group => group.Name == Constants.CloudDefaultGroupName) ??
+                   groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).First();
+        }
+
+        public static bool SavedMappingsAreFromAnotherGroup(IReadOnlyList<CloudGroup> groups, string savedGroupId)
+        {
+            return savedGroupId is null
+                ? groups.Count > 1 && SelectInitialGroup(groups, null).Name != Constants.CloudDefaultGroupName
+                : groups.All(group => group.Id != savedGroupId);
+        }
+
         private void InitializeCommands()
         {
             SaveCommand = new RelayCommand(Save);
@@ -289,9 +333,9 @@ namespace LanguageWeaverProvider.ViewModel
             _settingsViewModel = settingsViewModel;
         }
 
-        private void LanguageMappingUpdated(object sender, EventArgs e)
+        private async void LanguageMappingUpdated(object sender, EventArgs e)
         {
-            CreatePairMappings();
+            await CreatePairMappings();
         }
 
         private bool LinguisticOptionsAreActive()
@@ -318,11 +362,46 @@ namespace LanguageWeaverProvider.ViewModel
             return true;
         }
 
+        /// <returns>The user's groups, or <c>null</c> when they could not be read; the saved group then stays in use.</returns>
+        private async Task<List<CloudGroup>> LoadGroups()
+        {
+            _groupId = _translationOptions.GroupId;
+            if (_translationOptions.PluginVersion != PluginVersion.LanguageWeaverCloud || _translationOptions.AccessToken is null)
+            {
+                return null;
+            }
+
+            LoadingAction = "Getting groups...";
+            try
+            {
+                await Service.ValidateTokenAsync(_translationOptions, false);
+                var groups = await CloudService.GetGroups(_translationOptions.AccessToken, _translationOptions.AuthenticationType);
+                _selectedGroup = SelectInitialGroup(groups, _translationOptions.GroupId);
+                _groupId = _selectedGroup?.Id;
+                Groups = groups.Count > 1 ? groups : [];
+                OnPropertyChanged(nameof(SelectedGroup));
+                return groups;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "Could not load the user's groups.");
+                return null;
+            }
+        }
+
         private async void LoadPairMapping()
         {
+            var groups = await LoadGroups();
             if (_translationOptions.PairMappings is null || !_translationOptions.PairMappings.Any())
             {
-                CreatePairMappings();
+                await CreatePairMappings();
+                return;
+            }
+
+            if (groups is not null
+             && SavedMappingsAreFromAnotherGroup(groups, _translationOptions.GroupId)
+             && await CreatePairMappings())
+            {
                 return;
             }
 
@@ -379,7 +458,7 @@ namespace LanguageWeaverProvider.ViewModel
             settingsView.ShowDialog();
         }
 
-        private void ResetAndIdentifyPairs(object parameter)
+        private async void ResetAndIdentifyPairs(object parameter)
         {
             if (parameter is string parameterString
              && parameterString.Equals(PluginResources.PairMappingView_Buttons_Reset))
@@ -388,7 +467,7 @@ namespace LanguageWeaverProvider.ViewModel
                 SelectedPairMapping = default;
             }
 
-            CreatePairMappings();
+            await CreatePairMappings();
         }
 
         private void Save(object parameter)
@@ -404,6 +483,7 @@ namespace LanguageWeaverProvider.ViewModel
             }
 
             SaveChanges = true;
+            _translationOptions.GroupId = _groupId;
             _translationOptions.PairMappings = [.. PairMappings];
             _translationOptions.ProviderSettings.AutosendFeedback = SettingsView.AutosendFeedback;
             _translationOptions.ProviderSettings.ResendDrafts = SettingsView.ResendDrafts;
@@ -417,7 +497,7 @@ namespace LanguageWeaverProvider.ViewModel
             CloseEventRaised.Invoke();
         }
 
-        private void SignInAgain(object parameter)
+        private async void SignInAgain(object parameter)
         {
             var serviceName = _translationOptions.PluginVersion switch
             {
@@ -451,6 +531,9 @@ namespace LanguageWeaverProvider.ViewModel
             // the API for whoever just signed in. Rebuilding in place rather than closing keeps the window
             // open, so the new account's engines and settings can actually be chosen.
             _translationOptions.PairMappings?.Clear();
+            _translationOptions.GroupId = null;
+            _selectedGroup = null;
+            Groups = [];
 
             // CreatePairMappings preserves any existing mapping whose display name and language codes still
             // match, which is right for a language-mapping refresh but wrong here: those objects carry the
@@ -459,7 +542,28 @@ namespace LanguageWeaverProvider.ViewModel
             SelectedPairMapping = default;
             InitializeSettingsView();
             OnPropertyChanged(nameof(SettingsView));
-            CreatePairMappings();
+            await LoadGroups();
+            await CreatePairMappings();
+        }
+
+        private async void SwitchGroup(CloudGroup group)
+        {
+            var previousGroup = _selectedGroup;
+            var previousMappings = PairMappings;
+
+            _selectedGroup = group;
+            _groupId = group.Id;
+            // Existing mappings hold the previous group's models and would otherwise be kept.
+            PairMappings = [];
+            SelectedPairMapping = default;
+            if (!await CreatePairMappings())
+            {
+                _selectedGroup = previousGroup;
+                _groupId = previousGroup?.Id;
+                PairMappings = previousMappings;
+            }
+
+            OnPropertyChanged(nameof(SelectedGroup));
         }
     }
 }

@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
@@ -210,16 +212,17 @@ namespace LanguageWeaverProvider.Services
             }
         }
 
+        private static string GetSelfUri(string baseUri, AuthenticationType authenticationType) => authenticationType switch
+        {
+            AuthenticationType.CloudCredentials => $"{baseUri}v4/accounts/users/self",
+            AuthenticationType.CloudAPI => $"{baseUri}v4/accounts/api-credentials/self",
+            AuthenticationType.CloudSSO => $"{baseUri}v4/accounts/users/self",
+            AuthenticationType.CloudStudio => $"{baseUri}v4/accounts/users/self",
+        };
+
         private static async Task SetAccountId(ITranslationOptions translationOptions, string uri, CloudCredentials cloudCredentials = null)
         {
-            var requesturi = translationOptions.AuthenticationType switch
-            {
-                AuthenticationType.CloudCredentials => $"{uri}v4/accounts/users/self",
-                AuthenticationType.CloudAPI => $"{uri}v4/accounts/api-credentials/self",
-                AuthenticationType.CloudSSO => $"{uri}v4/accounts/users/self",
-                AuthenticationType.CloudStudio => $"{uri}v4/accounts/users/self",
-            };
-
+            var requesturi = GetSelfUri(uri, translationOptions.AuthenticationType);
             var accountId = await GetUserInfo(translationOptions.AccessToken, requesturi, "accountId");
             translationOptions.AccessToken.AccountId = accountId;
             if (cloudCredentials is not null)
@@ -283,6 +286,51 @@ namespace LanguageWeaverProvider.Services
             return (self["accountId"]?.ToString(), self["userRole"]?.ToString());
         }
 
+        /// <summary>
+        /// Lists the groups the signed-in user or API credential belongs to, ordered by name. Names come from the
+        /// account-wide group search; a group it does not name keeps its id as name.
+        /// </summary>
+        public static async Task<List<CloudGroup>> GetGroups(AccessToken accessToken, AuthenticationType authenticationType)
+        {
+            const int PageSize = 100;
+
+            var response = await Service.SendRequest(HttpMethod.Get, GetSelfUri(accessToken.BaseUri.AbsoluteUri, authenticationType), accessToken);
+            var self = await response.DeserializeResponse<JObject>();
+            var groups = self["groups"]?.Select(group => new CloudGroup { Id = (string)group["id"], Name = (string)group["id"] }).ToList() ?? [];
+            if (groups.Count < 2)
+            {
+                return groups;
+            }
+
+            // The search is rejected for a user in several groups unless it names one of them; any of them will do.
+            var groupToken = accessToken.WithGroup(groups[0].Id);
+            var totalCount = 0;
+            for (var page = 1; page == 1 || (page - 1) * PageSize < totalCount; page++)
+            {
+                var requestUri = $"{accessToken.BaseUri}v4/accounts/{accessToken.AccountId}/groups/search?pageNumber={page}&pageSize={PageSize}";
+                using var content = new StringContent("{\"searchTerm\":\"\"}", Encoding.UTF8, "application/json");
+                var searchResponse = await Service.SendRequest(HttpMethod.Post, requestUri, groupToken, content);
+                if (!searchResponse.IsSuccessStatusCode)
+                {
+                    Logger.Warn($"Could not read the group names: {(int)searchResponse.StatusCode} {searchResponse.ReasonPhrase}.");
+                    break;
+                }
+
+                var search = await searchResponse.DeserializeResponse<JObject>();
+                totalCount = (int?)search["totalCount"] ?? 0;
+                foreach (var found in search["groups"] ?? new JArray())
+                {
+                    var group = groups.FirstOrDefault(g => g.Id == (string)found["id"]);
+                    if (group is not null)
+                    {
+                        group.Name = (string)found["name"];
+                    }
+                }
+            }
+
+            return [.. groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase)];
+        }
+
         public static async Task<List<T>> GetResources<T>(AccessToken accessToken, CloudResources resource)
         {
             const string LanguagePairsEndPoint = "subscriptions/language-pairs";
@@ -331,15 +379,22 @@ namespace LanguageWeaverProvider.Services
             var content = new StringContent(translationRequestModelJson, Encoding.UTF8, "application/json");
             var response = await Service.SendRequest(HttpMethod.Post, requestUri, accessToken, content);
 
-            if (!response.IsSuccessStatusCode)
+            if (response.StatusCode == HttpStatusCode.Forbidden
+             && IsGroupError(await response.Content.ReadAsStringAsync()))
             {
-                var errorResponse = await response.DeserializeResponse<List<LanguageWeaverErrorDetail>>();
-                throw new Exception($"{errorResponse[0].Code}: {errorResponse[0].Description}");
+                throw new HttpRequestException(PluginResources.Translation_GroupNotUsable);
             }
 
             var translationRequestResponse = await response.DeserializeResponse<CloudTranslationRequestResponse>();
             return translationRequestResponse;
         }
+
+        /// <summary>
+        /// Code 1815 rejects a group the user is not in; an empty body answers a user in several groups, none of them
+        /// Default Group, when the request names no group.
+        /// </summary>
+        private static bool IsGroupError(string forbiddenBody) =>
+            string.IsNullOrWhiteSpace(forbiddenBody) || Regex.IsMatch(forbiddenBody, @"""code""\s*:\s*1815\b");
 
         private static CloudTranslationRequest CreateTranslationRequest(PairMapping mappedPair, string[] plainTextSegments)
         {

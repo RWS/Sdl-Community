@@ -65,12 +65,12 @@ namespace LanguageWeaverProvider.Services
             return results;
         }
 
-        private string BuildCacheKey(PairMapping mappedPair, SegmentSerializer serializer)
+        public string BuildCacheKey(PairMapping mappedPair, SegmentSerializer serializer)
         {
             var dictionaries = mappedPair.Dictionaries?.Where(d => d.IsSelected).Select(d => d.DictionaryId);
             var linguisticOptions = mappedPair.LinguisticOptions?.Select(lo => $"{lo.Id}={lo.SelectedValue}");
 
-            return new CacheKeyBuilder()
+            var cacheKey = new CacheKeyBuilder()
                 .Add("provider", "languageweaver")
                 .Add("backend", _options.PluginVersion)
                 .Add("model", mappedPair.SelectedModel?.Model)
@@ -79,8 +79,15 @@ namespace LanguageWeaverProvider.Services
                 .Add("qe", mappedPair.SelectedModel?.QeSupport)
                 .AddValues("dictionaries", dictionaries)
                 .AddValues("linguisticOptions", linguisticOptions)
-                .Add("content", serializer.SerializedSegment)
-                .Build();
+                .Add("content", serializer.SerializedSegment);
+
+            // Added only when set, so translations cached before groups existed are still found.
+            if (!string.IsNullOrEmpty(_options.GroupId))
+            {
+                cacheKey.Add("group", _options.GroupId);
+            }
+
+            return cacheKey.Build();
         }
     }
 }

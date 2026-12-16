@@ -429,6 +429,12 @@ Your values should go inside each [], eg: [PropertyName] =&gt; ProjectId</value>
   <data name="PairMappingView_Buttons_Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="PairMappingView_Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="PairMappingView_Group_ToolTip" xml:space="preserve">
+    <value>Language Weaver group whose language pairs and settings this project uses</value>
+  </data>
   <data name="PairMappingView_Buttons_SignInAgain" xml:space="preserve">
     <value>Sign in again</value>
   </data>
@@ -487,6 +493,9 @@ Your values should go inside each [], eg: [PropertyName] =&gt; ProjectId</value>
   </data>
   <data name="TellMe_SourceCode" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>Resources\TellMe_SourceCode.ico;System.Drawing.Icon, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="Translation_GroupNotUsable" xml:space="preserve">
+    <value>Your Language Weaver group for this project is not set or no longer available to you. Open the Language Weaver settings from Project Settings, check the selected models and click Confirm.</value>
   </data>
   <data name="TranslationDraftNotResent" xml:space="preserve">
     <value>[segment already translated...source not re-sent]</value>

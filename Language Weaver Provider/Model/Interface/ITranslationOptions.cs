@@ -25,6 +25,8 @@ namespace LanguageWeaverProvider.Model.Interface
 
 		AccessToken AccessToken { get; set; }
 
+		string GroupId { get; set; }
+
 		void UpdateUri();
 
 		void UpdateUri(Uri uri);
