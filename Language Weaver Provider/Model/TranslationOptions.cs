@@ -9,6 +9,8 @@ namespace LanguageWeaverProvider.Model.Options
 	public class TranslationOptions : BaseViewModel, ITranslationOptions
 	{
 		PluginVersion _pluginVersion;
+		AccessToken _accessToken;
+		string _groupId;
 
 		public TranslationOptions(bool isNewInstance = false)
 		{
@@ -24,7 +26,15 @@ namespace LanguageWeaverProvider.Model.Options
         }
 
         [JsonIgnore]
-		public AccessToken AccessToken { get; set; }
+		public AccessToken AccessToken
+		{
+			get => _accessToken;
+			set
+			{
+				_accessToken = value;
+				ApplyGroupToToken();
+			}
+		}
 
 		[JsonIgnore]
 		public CloudCredentials CloudCredentials { get; set; }
@@ -43,6 +53,16 @@ namespace LanguageWeaverProvider.Model.Options
 		}
 
 		public AuthenticationType AuthenticationType { get; set; }
+
+		public string GroupId
+		{
+			get => _groupId;
+			set
+			{
+				_groupId = value;
+				ApplyGroupToToken();
+			}
+		}
 
 		public string Id { get; set; }
 
@@ -81,6 +101,14 @@ namespace LanguageWeaverProvider.Model.Options
 					break;
 				default:
 					break;
+			}
+		}
+
+		private void ApplyGroupToToken()
+		{
+			if (_accessToken is not null)
+			{
+				_accessToken.GroupId = _groupId;
 			}
 		}
 

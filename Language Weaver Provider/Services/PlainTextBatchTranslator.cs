@@ -32,7 +32,8 @@ namespace LanguageWeaverProvider.Services
 
             var translationResults = _translationEngine
                 .TranslateAsync(_accessTokenAccessor(), mappedPair, segmentSerializers)
-                .Result;
+                .GetAwaiter()
+                .GetResult();
 
             if (translationResults is null) return [];
 

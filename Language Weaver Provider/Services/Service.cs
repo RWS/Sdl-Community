@@ -21,6 +21,11 @@ namespace LanguageWeaverProvider.Services
             if (accessToken is not null)
             {
                 request.Headers.Add("Authorization", $"{accessToken.TokenType} {accessToken.Token}");
+                // The self endpoints tell which groups the user is in, so they must also answer when the saved group no longer applies.
+                if (!string.IsNullOrEmpty(accessToken.GroupId) && !requestUri.EndsWith("/self"))
+                {
+                    request.Headers.Add(Constants.GroupIdKey, accessToken.GroupId);
+                }
             }
 
             var httpClient = GetHttpClient(timeout);
