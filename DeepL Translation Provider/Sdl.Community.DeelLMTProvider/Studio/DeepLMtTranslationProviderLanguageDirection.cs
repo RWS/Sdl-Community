@@ -162,6 +162,16 @@ namespace Sdl.Community.DeepLMTProvider.Studio
 
         private TagFormat TagHandling => EffectiveTagHandling(_options.SendPlainText, _options.TagHandling);
 
+        public static DeepLSettings BuildSettings(DeepLTranslationOptions options, LanguagePairOptions languagePairOptions) =>
+            new(languagePairOptions?.Formality ?? Formality.Default,
+                languagePairOptions?.SelectedGlossary?.Id,
+                EffectiveTagHandling(options.SendPlainText, options.TagHandling),
+                options.SplitSentenceHandling,
+                options.PreserveFormatting,
+                options.IgnoreTagsParameter,
+                languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
+                languagePairOptions?.SelectedStyle?.ID);
+
         private string ApplyBeforeTranslationSettings(Segment newSeg)
         {
             if (_options.SendPlainText) return newSeg.ToPlain().RemoveTags();
@@ -239,16 +249,7 @@ namespace Sdl.Community.DeepLMTProvider.Studio
         }
 
         private (string Translation, string ErrorMessage) LookupDeepL(string sourceText) =>
-            _connecter.Translate(_languageDirection, sourceText,
-                new(
-                    _languagePairOptions?.Formality ?? Formality.Default,
-                    _languagePairOptions?.SelectedGlossary?.Id,
-                    TagHandling,
-                    _options.SplitSentenceHandling,
-                    _options.PreserveFormatting,
-                    _options.IgnoreTagsParameter,
-                    _languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
-                    _languagePairOptions?.SelectedStyle?.ID));
+            _connecter.Translate(_languageDirection, sourceText, BuildSettings(_options, _languagePairOptions));
 
         private List<PreTranslateSegment> TranslateSegments(List<PreTranslateSegment> preTranslateSegments)
         {
