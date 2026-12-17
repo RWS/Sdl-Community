@@ -4,6 +4,9 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Sdl.Community.DeepLMTProvider.Client;
+using Sdl.Community.DeepLMTProvider.Model;
+using Sdl.Community.DeepLMTProvider.Studio;
+using Sdl.Core.Globalization;
 using Xunit;
 
 namespace DeepLMTProvider.Tests
@@ -123,6 +126,24 @@ namespace DeepLMTProvider.Tests
             Assert.Equal("https://api.deepl.com", baseUrl);
             Assert.Equal(status, (int)response.StatusCode);
             Assert.Single(probed);
+        }
+
+        [Theory]
+        [InlineData("fr-FR", "fr-FR", "fr-FR")]
+        [InlineData("de-CH", "de-CH", "de-CH")]
+        [InlineData("zh-TW", "zh", "ZH-HANT")]
+        [InlineData("zh-TW", null, "ZH-HANT")]
+        public void GetTargetLanguage_StyleOfAVariant_SendsThatVariant(string target, string styleLanguage, string expected)
+        {
+            // Arrange
+            var languagePairOptions = new LanguagePairOptions { SelectedStyle = new DeepLStyle { Language = styleLanguage } };
+            var settings = DeepLMtTranslationProviderLanguageDirection.BuildSettings(new DeepLTranslationOptions(), languagePairOptions);
+
+            // Act
+            var language = DeepLTranslationProviderClient.GetTargetLanguage(new CultureCode(target), settings);
+
+            // Assert
+            Assert.Equal(expected, language);
         }
     }
 }

@@ -170,7 +170,8 @@ namespace Sdl.Community.DeepLMTProvider.Studio
                 options.PreserveFormatting,
                 options.IgnoreTagsParameter,
                 languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
-                languagePairOptions?.SelectedStyle?.ID);
+                languagePairOptions?.SelectedStyle?.ID,
+                languagePairOptions?.SelectedStyle?.Language);
 
         private string ApplyBeforeTranslationSettings(Segment newSeg)
         {

@@ -160,9 +160,14 @@ namespace Sdl.Community.DeepLMTProvider.Client
             return !string.IsNullOrEmpty(supportedSourceLanguage) && !string.IsNullOrEmpty(supportedTargetLanguage);
         }
 
+        public static string GetTargetLanguage(CultureCode target, DeepLSettings deepLSettings) =>
+            deepLSettings.StyleLanguage?.Contains("-") == true
+                ? deepLSettings.StyleLanguage
+                : GetLanguage(target, SupportedTargetLanguages, true);
+
         public (string Translation, string ErrorMessage) Translate(LanguagePair languageDirection, string sourceText, DeepLSettings deepLSettings)
         {
-            var targetLanguage = GetLanguage(languageDirection.TargetCulture, SupportedTargetLanguages, true);
+            var targetLanguage = GetTargetLanguage(languageDirection.TargetCulture, deepLSettings);
             var sourceLanguage = GetLanguage(languageDirection.SourceCulture, SupportedSourceLanguages);
 
             string errorMessage = null;

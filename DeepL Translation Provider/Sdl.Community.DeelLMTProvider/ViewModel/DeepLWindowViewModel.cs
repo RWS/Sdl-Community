@@ -230,9 +230,7 @@ namespace Sdl.Community.DeepLMTProvider.ViewModel
                         targetLangCode)
                     : GlossaryInfo.NotSupported;
 
-                var currentLanguageStyles = allStyles.Where(style =>
-                        targetLangCode == style.Language?.ToLowerInvariant() || style.Name == PluginResources.NoStyle)
-                    .ToList();
+                var currentLanguageStyles = StylesFor(languagePair.TargetCulture, allStyles);
 
                 var selectedStyle = currentLanguageStyles.FirstOrDefault(s => s.ID == languageSavedOptions?.SelectedStyle?.ID);
 
@@ -260,6 +258,16 @@ namespace Sdl.Community.DeepLMTProvider.ViewModel
                 LanguagePairOptions.Remove(oldLanguagePairOption);
                 LanguagePairOptions.Add(newLanguagePairOptions);
             }
+        }
+
+        public static List<DeepLStyle> StylesFor(Sdl.Core.Globalization.CultureCode target, List<DeepLStyle> styles)
+        {
+            var root = target.RegionNeutralName.ToUpperInvariant();
+            string[] applicableLanguages = [target.Name, DeepLTranslationProviderClient.GetLanguage(target, [root], true), root];
+
+            return styles.Where(style =>
+                    applicableLanguages.Contains(style.Language, StringComparer.OrdinalIgnoreCase) || style.Name == PluginResources.NoStyle)
+                .ToList();
         }
 
         private static GlossaryInfo GetSelectedGlossaryFromSavedSetting(List<GlossaryInfo> glossaries, LanguagePairOptions languageSavedOptions, string sourceLangCode, string targetLangCode)
