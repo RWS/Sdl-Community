@@ -126,5 +126,18 @@ namespace DeepLMTProvider.Tests
             // Assert
             Assert.Equal(expected, tagHandling);
         }
+
+        [Fact]
+        public void BuildSettings_SavedWithBlankStyle_SendsNoStyle()
+        {
+            // Arrange: the saved style was no longer in the list when the settings were saved
+            var languagePairOptions = new LanguagePairOptions { SelectedStyle = null };
+
+            // Act
+            var settings = DeepLMtTranslationProviderLanguageDirection.BuildSettings(new DeepLTranslationOptions(), languagePairOptions);
+
+            // Assert
+            Assert.Null(settings.StyleId);
+        }
     }
 }

@@ -141,6 +141,18 @@ namespace Sdl.Community.DeepLMTProvider.Studio
         public static TagFormat EffectiveTagHandling(bool sendPlainText, TagFormat tagHandling) =>
             sendPlainText ? TagFormat.None : tagHandling;
 
+        public static DeepLSettings BuildSettings(DeepLTranslationOptions options, LanguagePairOptions languagePairOptions) =>
+            new(languagePairOptions?.Formality ?? Formality.Default,
+                languagePairOptions?.SelectedGlossary?.Id,
+                EffectiveTagHandling(options.SendPlainText, options.TagHandling),
+                options.SplitSentenceHandling,
+                options.PreserveFormatting,
+                options.IgnoreTagsParameter,
+                languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
+                languagePairOptions?.SelectedStyle?.ID,
+                languagePairOptions?.SelectedTranslationMemory?.Id,
+                options.TagHandlingVersion);
+
         private string ApplyBeforeTranslationSettings(Segment newSeg)
         {
             if (_options.SendPlainText) return newSeg.ToPlain().RemoveTags();
@@ -233,17 +245,7 @@ namespace Sdl.Community.DeepLMTProvider.Studio
             if (!eligibleSegments.Any())
                 return preTranslateSegments;
 
-            var deepLSettings = new DeepLSettings(
-                _languagePairOptions?.Formality ?? Formality.Default,
-                _languagePairOptions?.SelectedGlossary?.Id,
-                TagHandling,
-                _options.SplitSentenceHandling,
-                _options.PreserveFormatting,
-                _options.IgnoreTagsParameter,
-                _languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
-                _languagePairOptions?.SelectedStyle.ID,
-                _languagePairOptions?.SelectedTranslationMemory?.Id,
-                _options.TagHandlingVersion);
+            var deepLSettings = BuildSettings(_options, _languagePairOptions);
 
             var sourceTexts = eligibleSegments.Select(s => s.SourceText).ToList();
             // A segment's index in preTranslateSegments is its unit's index in the
