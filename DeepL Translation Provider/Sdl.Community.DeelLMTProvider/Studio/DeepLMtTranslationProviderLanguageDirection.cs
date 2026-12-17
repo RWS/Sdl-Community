@@ -151,7 +151,8 @@ namespace Sdl.Community.DeepLMTProvider.Studio
                 languagePairOptions?.ModelType ?? ModelType.Prefer_Quality_Optimized,
                 languagePairOptions?.SelectedStyle?.ID,
                 languagePairOptions?.SelectedTranslationMemory?.Id,
-                options.TagHandlingVersion);
+                options.TagHandlingVersion,
+                languagePairOptions?.SelectedStyle?.Language);
 
         private string ApplyBeforeTranslationSettings(Segment newSeg)
         {

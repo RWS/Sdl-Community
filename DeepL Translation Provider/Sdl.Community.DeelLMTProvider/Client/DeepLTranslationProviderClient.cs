@@ -83,7 +83,7 @@ namespace Sdl.Community.DeepLMTProvider.Client
             string customContext = null)
         {
             var (sourceLanguage, _, _) = LanguageValidationService.GetDeepLLanguageCode(languageDirection.SourceCulture, true);
-            var (targetLanguage, _, _) = LanguageValidationService.GetDeepLLanguageCode(languageDirection.TargetCulture, false);
+            var targetLanguage = GetTargetLanguage(languageDirection.TargetCulture, deepLSettings);
 
             var modelType = deepLSettings.ModelType == ModelType.Not_Supported
                 ? ModelType.Quality_Optimized.ToString().ToLowerInvariant()
@@ -160,6 +160,11 @@ namespace Sdl.Community.DeepLMTProvider.Client
 
             return results;
         }
+
+        public static string GetTargetLanguage(Sdl.Core.Globalization.CultureCode target, DeepLSettings deepLSettings) =>
+            deepLSettings.StyleLanguage?.Contains("-") == true
+                ? deepLSettings.StyleLanguage
+                : LanguageValidationService.GetDeepLLanguageCode(target, false).code;
 
         public static string BuildCacheKey(
             string sourceLanguage,

@@ -337,9 +337,7 @@ namespace Sdl.Community.DeepLMTProvider.ViewModel
                         targetLangCode)
                     : GlossaryInfo.NotSupported;
 
-                var currentLanguageStyles = allStyles.Where(style =>
-                        targetLangCode == style.Language?.ToLowerInvariant() || style.Name == PluginResources.NoStyle)
-                    .ToList();
+                var currentLanguageStyles = StylesFor(languagePair.TargetCulture, allStyles);
 
                 Logger.Info($"[DeepL] Language pair: {languagePair.SourceCulture} -> {languagePair.TargetCulture}, targetLangCode: '{targetLangCode}'");
                 Logger.Info($"[DeepL] All styles count: {allStyles.Count}, filtered styles for this language: {currentLanguageStyles.Count}");
@@ -384,6 +382,16 @@ namespace Sdl.Community.DeepLMTProvider.ViewModel
             // Update overall validation message
             UpdateValidationMessages();
             IsValidating = false;
+        }
+
+        public static List<DeepLStyle> StylesFor(Sdl.Core.Globalization.CultureCode target, List<DeepLStyle> styles)
+        {
+            var (deepLCode, _, _) = Service.LanguageValidationService.GetDeepLLanguageCode(target, false);
+            string[] applicableLanguages = [target.Name, deepLCode, deepLCode.Split('-')[0]];
+
+            return styles.Where(style =>
+                    applicableLanguages.Contains(style.Language, StringComparer.OrdinalIgnoreCase) || style.Name == PluginResources.NoStyle)
+                .ToList();
         }
 
         private static GlossaryInfo GetSelectedGlossaryFromSavedSetting(List<GlossaryInfo> glossaries, LanguagePairOptions languageSavedOptions, string sourceLangCode, string targetLangCode)

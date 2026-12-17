@@ -1,5 +1,7 @@
+using System.Linq;
 using Sdl.Community.DeepLMTProvider.Model;
 using Sdl.Community.DeepLMTProvider.ViewModel;
+using Sdl.Core.Globalization;
 using Xunit;
 
 namespace DeepLMTProvider.Tests
@@ -21,6 +23,25 @@ namespace DeepLMTProvider.Tests
             // Assert
             Assert.Equal(expectTagHandling, tagHandling);
             Assert.Equal(expectVersion, version);
+        }
+
+        [Theory]
+        [InlineData("fr-FR", "fr-FR,FR-fr,fr", "fr-CA,de,")]
+        [InlineData("de-CH", "de-CH,de", "de-DE,fr")]
+        [InlineData("pt-BR", "pt-BR,pt", "pt-PT")]
+        [InlineData("zh-TW", "zh-Hant,zh", "zh-Hans")]
+        [InlineData("de-AT", "de", "de-CH,de-DE")]
+        public void StylesFor_ListsStylesOfTheTargetVariantAndItsRoot(string target, string listed, string hidden)
+        {
+            // Arrange
+            var styles = $"{listed},{hidden}".Split(',').Select(language => new DeepLStyle { Language = language }).ToList();
+            styles.Add(DeepLStyle.NoStyle);
+
+            // Act
+            var result = DeepLWindowViewModel.StylesFor(new CultureCode(target), styles);
+
+            // Assert
+            Assert.Equal(listed.Split(',').Append(null), result.Select(style => style.Language));
         }
     }
 }
