@@ -32,6 +32,10 @@
       <HintPath>$(TradosFolder)\Sdl.Versioning.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="Sdl.LanguagePlatform.TranslationMemoryApi">
+      <HintPath>$(TradosFolder)\Sdl.LanguagePlatform.TranslationMemoryApi.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="NLog">
       <HintPath>$(TradosFolder)\NLog.dll</HintPath>
       <Private>true</Private>
@@ -41,6 +45,9 @@
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="$(TradosFolder)\SQLite.Interop.dll" Link="SQLite.Interop.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="TestFiles\Xliff12\Polyglot\DefaultSample.sdlxliff.xliff">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
